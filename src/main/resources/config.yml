@@ -1,0 +1,12 @@
+server: http://127.0.0.1:24050
+streams:
+  - /websocket/v2
+  # - /websocket/v2/precise
+retrySeconds: 3
+logLevel: INFO
+
+# Optional field-change callbacks per enabled stream (JSON Pointer paths).
+# fields:
+#   /websocket/v2:
+#     - /play/combo/current
+#     - /beatmap/title
