@@ -37,3 +37,7 @@ build/
 
 ### Mac OS ###
 .DS_Store
+/.idea/
+/.mvn/
+/config.yml
+/logs/plugin.log

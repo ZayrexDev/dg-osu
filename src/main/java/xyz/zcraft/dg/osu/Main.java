@@ -1,7 +1,8 @@
-package dev.tosuplugin;
+package xyz.zcraft.dg.osu;
 
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.core.config.Configurator;
 
 import java.net.http.HttpClient;
@@ -13,11 +14,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 public final class Main {
-    public static void main(String[] args) {
+    private static final Logger LOG = LogManager.getLogger(Main.class);
+
+    static void main(String[] args) {
         try {
             run(args);
         } catch (Exception e) {
-            LogManager.getLogger(Main.class).error("Startup or command failed", e);
+            LOG.error("Startup or command failed", e);
             System.exit(1);
         }
     }
@@ -29,41 +32,53 @@ public final class Main {
             return;
         }
         int index = 0;
+
         Path file = Path.of("config.yml");
         if (args.length >= 2 && args[0].equals("--config")) {
             file = Path.of(args[1]);
             index = 2;
             if (!java.nio.file.Files.isRegularFile(file)) throw new IllegalArgumentException("Missing config: " + file);
         }
+
         int remaining = args.length - index;
         if (remaining > 2 || (remaining > 0 && !args[index].equals("snapshot"))) {
             throw new IllegalArgumentException(usage);
         }
+
         Config config = Config.load(file);
-        LogManager.getLogger(Main.class);
+        LOG.info("Loaded config: {}", file);
         Configurator.setRootLevel(Level.getLevel(config.logLevel()));
+
+        @SuppressWarnings("resource")
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
         if (remaining > 0) {
             var endpoint = Config.endpoint(remaining == 2 ? args[index + 1] : "/json/v2");
             var request = HttpRequest.newBuilder(config.server().resolve(endpoint)).timeout(Duration.ofSeconds(10)).GET().build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode() + " from " + endpoint);
-            System.out.println(TosuStream.JSON.readTree(response.body()).toPrettyString());
+            if (response.statusCode() != 200)
+                throw new IllegalStateException("HTTP " + response.statusCode() + " from " + endpoint);
+            LOG.info(TosuStream.JSON.readTree(response.body()).toPrettyString());
             return;
         }
 
+        @SuppressWarnings("resource")
         var workers = Executors.newFixedThreadPool(config.streams().size());
+
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             workers.shutdownNow();
             try {
+                //noinspection ResultOfMethodCallIgnored
                 workers.awaitTermination(3, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         }, "plugin-shutdown"));
+
         for (String stream : config.streams()) {
             workers.execute(() -> TosuStream.follow(client, config, stream));
         }
+
         workers.shutdown();
     }
 }
