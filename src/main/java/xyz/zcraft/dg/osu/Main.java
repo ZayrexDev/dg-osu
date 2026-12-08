@@ -1,5 +1,6 @@
 package xyz.zcraft.dg.osu;
 
+import xyz.zcraft.dg.controller.ControllerClient;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -62,6 +63,7 @@ public final class Main {
             return;
         }
 
+        var controller = new ControllerClient(file);
         @SuppressWarnings("resource")
         var workers = Executors.newFixedThreadPool(config.streams().size());
 
@@ -72,11 +74,13 @@ public final class Main {
                 workers.awaitTermination(3, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            } finally {
+                controller.close();
             }
         }, "plugin-shutdown"));
 
         for (String stream : config.streams()) {
-            workers.execute(() -> TosuStream.follow(client, config, stream));
+            workers.execute(() -> TosuStream.follow(client, config, stream, controller));
         }
 
         workers.shutdown();

@@ -1,31 +1,23 @@
 package xyz.zcraft.dg.osu;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.google.gson.Gson;
+import xyz.zcraft.dg.controller.ControllerClient;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import xyz.zcraft.dg.osu.data.Event;
-import xyz.zcraft.dg.osu.data.EventData;
-import xyz.zcraft.dg.osu.data.EventType;
+import xyz.zcraft.dg.controller.data.*;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
+import java.util.List;
 
 final class Handler {
     private static final Logger LOG = LogManager.getLogger(Handler.class);
-    private static final Gson GSON = new Gson();
-    private final HttpClient httpClient = HttpClient.newBuilder().build();
-    private final String reportUrl;
-    private final String reportToken;
+    private final ControllerClient controller;
     private String lastState;
     private volatile double lastPp = Double.NaN;
     private volatile int lastCombo = -1;
     private volatile int lastMisses = -1;
 
-    public Handler(String reportUrl, String reportToken) {
-        this.reportUrl = reportUrl;
-        this.reportToken = reportToken;
+    public Handler(ControllerClient controller) {
+        this.controller = controller;
     }
 
     public void onMessage(String stream, JsonNode data) {
@@ -51,36 +43,34 @@ final class Handler {
         final int nowCombo = data.at("/play/combo/current").asInt(0);
         final int maxCombo = data.at("/play/combo/max").asInt(0);
         final double nowPp = data.at("/play/pp/current").asDouble(0.0);
-        final double maxPp = data.at("/play/pp/maxAchievable").asDouble(0.0);
-
-        var eventData = new EventData(
-                Math.max(lastCombo - nowCombo, 0),
-                Math.max(lastPp - nowPp, 0.0),
-                Math.max(maxCombo, 0),
-                Math.max(maxPp, 0.0)
-        );
-
         if (nowMisses > lastMisses && lastMisses != -1) {
-            report(Event.create(EventType.HIT_MISS, eventData));
+            int comboLoss = Math.max(lastCombo - nowCombo, 0);
+            double ppLoss = Math.max(lastPp - nowPp, 0.0);
+            if (comboLoss > 0 || ppLoss > 0) {
+                var intensities = controller.intensities();
+                int intensity = intensities.clamp((double) comboLoss / Math.max(maxCombo, 0) * 2 * intensities.base());
+                String channel = controller.channel();
+                var operations = List.of(
+                        new Operation(OperationType.SET_TEMP_INTENSITY, new TemporaryIntensity(intensity, 500, channel)),
+                        new Operation(OperationType.SEND_PULSE, new Pulse(Pulses.EXTRUSTION, 500, channel)));
+                report(operations);
+            }
         }
-//        else if (nowCombo < lastCombo && lastCombo != -1) {
-//            report(Event.create(EventType.COMBO_BREAK, eventData));
-//        }
 
         lastMisses = nowMisses;
         lastCombo = nowCombo;
         lastPp = nowPp;
     }
 
-    private void report(Event event) {
+    private void report(List<Operation> operations) {
         try {
-            var request = HttpRequest.newBuilder(URI.create(reportUrl))
-                    .header("Authorization", "Bearer " + reportToken)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(GSON.toJsonTree(event).toString()))
-                    .build();
-            httpClient.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
-            LOG.info("Reported {}", event);
+            var response = controller.send(operations);
+            response.ifPresent(result -> {
+                if (result.statusCode() >= 400) LOG.error("Backend returned HTTP {}", result.statusCode());
+                else LOG.info("Sent {}", operations);
+            });
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception e) {
             LOG.error("Failed to report", e);
         }

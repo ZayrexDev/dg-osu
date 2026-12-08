@@ -1,5 +1,6 @@
 package xyz.zcraft.dg.osu;
 
+import xyz.zcraft.dg.controller.ControllerClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -25,12 +26,12 @@ final class TosuStream implements WebSocket.Listener {
         this.handler = handler;
     }
 
-    static void follow(HttpClient client, Config config, String path) {
+    static void follow(HttpClient client, Config config, String path, ControllerClient controller) {
         String scheme = config.server().getScheme().equals("https") ? "wss" : "ws";
         URI url = URI.create(scheme + "://" + config.server().getRawAuthority() + path);
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                TosuStream listener = new TosuStream(path, new Handler(config.reportUrl(), config.reportToken()));
+                TosuStream listener = new TosuStream(path, new Handler(controller));
                 WebSocket socket = null;
                 var opening = client.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10))
                         .buildAsync(url, listener);

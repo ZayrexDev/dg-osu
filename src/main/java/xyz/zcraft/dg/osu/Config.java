@@ -1,5 +1,6 @@
 package xyz.zcraft.dg.osu;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
@@ -12,13 +13,12 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 
+@JsonIgnoreProperties({"backendUrl", "backendToken", "channel", "intensities"})
 record Config(
         URI server,
         List<String> streams,
         int retrySeconds,
-        String logLevel,
-        String reportUrl,
-        String reportToken
+        String logLevel
 ) {
     Config {
         if (server == null || !List.of("http", "https").contains(server.getScheme())
