@@ -4,3 +4,4 @@ streams:
   # - /websocket/v2/precise
 retrySeconds: 3
 logLevel: "INFO"
+overlayPort: 8765

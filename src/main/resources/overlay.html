@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>dg-osu Overlay</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 200px;
+            height: 120px;
+            margin: 5px;
+            background: #1d1f26;
+            color: white;
+            text-align: center;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        #next {
+            transition-property: font-size, color;
+            transition-duration: 0.2s;
+            font-weight: bolder;
+            overflow: hidden;
+        }
+
+        .active {
+            transition-property: font-size, opacity;
+            transition-duration: 0.2s;
+            opacity: 0;
+            overflow: hidden;
+        }
+
+        #overlay {
+            align-content: center;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+        }
+
+        #header {
+            margin-bottom: 2px;
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body>
+<div id="overlay">
+    <div id="header">实时强度</div>
+    <span class="active">⚡</span>
+    <span id="next">—</span>
+    <span class="active">⚡</span>
+</div>
+<script>
+    const overlay = document.getElementById('overlay');
+    // const channel = document.getElementById('channel');
+    // const state = document.getElementById('state');
+    const next = document.getElementById('next');
+    const active = document.getElementsByClassName('active');
+
+    // const last = document.getElementById('last');
+
+    async function refresh() {
+        const request = new AbortController();
+        const timeout = setTimeout(() => request.abort(), 1000);
+        let label;
+        let delay = 125;
+        try {
+            const response = await fetch('/status', {cache: 'no-store', signal: request.signal});
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const status = await response.json();
+            // overlay.dataset.active = status.active;
+            // label = status.active ? '触发中' : '待触发';
+
+            const effectiveIntensity = (status.active ? status.lastIntensity : status.nextIntensity);
+
+            const fontSize = (((effectiveIntensity) / status.intensities.max) * 20 + 20) + "px";
+            for (let i = 0; i < active.length; i++) {
+                active[i].style.opacity = (status.active ? '1' : '0');
+                active[i].style.fontSize = fontSize;
+            }
+            next.textContent = effectiveIntensity ?? '—';
+            next.style.fontSize = fontSize;
+            next.style.color = (status.active ? 'red' : '');
+        } catch {
+            overlay.dataset.active = false;
+            label = '连接中断';
+            next.textContent = '—';
+            delay = 1000;
+        } finally {
+            clearTimeout(timeout);
+            // if (state.textContent !== label) state.textContent = label;
+            setTimeout(refresh, delay);
+        }
+    }
+
+    refresh();
+</script>
+</body>
+</html>

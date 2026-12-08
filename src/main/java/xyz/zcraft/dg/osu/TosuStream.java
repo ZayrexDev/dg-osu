@@ -26,12 +26,12 @@ final class TosuStream implements WebSocket.Listener {
         this.handler = handler;
     }
 
-    static void follow(HttpClient client, Config config, String path, ControllerClient controller) {
+    static void follow(HttpClient client, Config config, String path, ControllerClient controller, OverlayServer overlay) {
         String scheme = config.server().getScheme().equals("https") ? "wss" : "ws";
         URI url = URI.create(scheme + "://" + config.server().getRawAuthority() + path);
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                TosuStream listener = new TosuStream(path, new Handler(controller));
+                TosuStream listener = new TosuStream(path, new Handler(controller, overlay));
                 WebSocket socket = null;
                 var opening = client.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10))
                         .buildAsync(url, listener);
@@ -46,6 +46,7 @@ final class TosuStream implements WebSocket.Listener {
                     opening.thenAccept(WebSocket::abort);
                     opening.cancel(true);
                     if (socket != null) socket.abort();
+                    if (overlay != null && path.equals(Handler.GAMEPLAY_STREAM)) overlay.setNextIntensity(null);
                 }
                 //noinspection BusyWait
                 Thread.sleep(config.retrySeconds() * 1000L);

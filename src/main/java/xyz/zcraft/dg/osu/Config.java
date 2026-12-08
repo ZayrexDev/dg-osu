@@ -18,7 +18,8 @@ record Config(
         URI server,
         List<String> streams,
         int retrySeconds,
-        String logLevel
+        String logLevel,
+        int overlayPort
 ) {
     Config {
         if (server == null || !List.of("http", "https").contains(server.getScheme())
@@ -35,6 +36,8 @@ record Config(
             throw new IllegalArgumentException("retrySeconds must be 1..300");
         if (logLevel == null || Level.getLevel(logLevel) == null)
             throw new IllegalArgumentException("Unknown logLevel: " + logLevel);
+        if (overlayPort < 0 || overlayPort > 65535)
+            throw new IllegalArgumentException("overlayPort must be 0..65535 (0 disables the overlay)");
     }
 
     static URI endpoint(String path) {
@@ -53,7 +56,8 @@ record Config(
                 }
             }
         }
-        return new ObjectMapper(new YAMLFactory()).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+        return new ObjectMapper(new YAMLFactory())
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                 .readValue(path.toFile(), Config.class);
     }
 }

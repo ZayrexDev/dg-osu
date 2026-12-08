@@ -63,11 +63,17 @@ public final class Main {
             return;
         }
 
+        @SuppressWarnings("resource")
         var controller = new ControllerClient(file.resolveSibling("controller.properties"));
+        var overlay = config.overlayPort() == 0
+                ? null
+                : new OverlayServer(config.overlayPort(), controller.channel(), controller::intensities);
+        if (overlay != null) LOG.info("OBS overlay: http://127.0.0.1:{}/overlay.html", config.overlayPort());
         @SuppressWarnings("resource")
         var workers = Executors.newFixedThreadPool(config.streams().size());
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            if (overlay != null) overlay.stop();
             workers.shutdownNow();
             try {
                 //noinspection ResultOfMethodCallIgnored
@@ -80,7 +86,7 @@ public final class Main {
         }, "plugin-shutdown"));
 
         for (String stream : config.streams()) {
-            workers.execute(() -> TosuStream.follow(client, config, stream, controller));
+            workers.execute(() -> TosuStream.follow(client, config, stream, controller, overlay));
         }
 
         workers.shutdown();
