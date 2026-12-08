@@ -4,10 +4,3 @@ streams:
   # - /websocket/v2/precise
 retrySeconds: 3
 logLevel: "INFO"
-backendUrl: "http://127.0.0.1:8081/events"
-backendToken: ""
-channel: "A"
-intensities:
-  min: 10
-  base: 15
-  max: 20

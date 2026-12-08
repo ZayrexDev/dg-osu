@@ -63,7 +63,7 @@ public final class Main {
             return;
         }
 
-        var controller = new ControllerClient(file);
+        var controller = new ControllerClient(file.resolveSibling("controller.properties"));
         @SuppressWarnings("resource")
         var workers = Executors.newFixedThreadPool(config.streams().size());
 
