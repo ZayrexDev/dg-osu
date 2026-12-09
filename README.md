@@ -25,7 +25,7 @@
 - Java 25+（JDK）
 - Maven
 - Node.js
-- "tosu" (https://github.com/tosuapp/tosu)，并确保 WebSocket API 已启用
+- [tosu](https://github.com/tosuapp/tosu)
 
 ### 2. 编译项目
 
