@@ -68,9 +68,9 @@ final class Handler {
 
     private int intensityFor(int comboLoss, int maxCombo) {
         final var intensities = controller.intensities();
-        final double frac = ((double) comboLoss / Math.max(maxCombo, 0)) * 2;
+        final double frac = ((double) comboLoss / Math.max(maxCombo, 0)) * 4;
         final double val = intensities.min() + (intensities.max() - intensities.min()) * frac;
-        return intensities.clamp(val);
+        return intensities.clamp(intensities.base() * frac);
     }
 
     private void report(TemporaryIntensity intensity, Pulse pulse) {

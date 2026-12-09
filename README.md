@@ -160,3 +160,27 @@ http://127.0.0.1:8765/overlay.html
 ```
 
 其中端口可在 `config.yml` 自行配置。
+
+## 配置强度
+
+每次触发的强度取决于 `controller.properties` 中的以下几个值：
+
+```properties
+intensity.min=10
+intensity.base=15
+intensity.max=20
+```
+
+其中，`intensity.min` 为每次触发最小的强度，`intensity.max` 为每次触发最大的强度。
+
+在当前版本中，每次触发的强度由以下公式计算：
+
+```
+(comboLoss / maxCombo) * 4 * intensity.base
+```
+
+其中，`comboLoss` 为本次 Miss 损失的 Combo 数量，`maxCombo` 为正在游玩的谱面的最大连击数。 
+计算的结果在实际使用前会被强制调整到 `intensity.min` 和 `intensity.max` 之间。
+
+这意味着不管有多少 Combo ，只要发生了 Miss 就会触发一次，且强度至少为 `intensity.min`。
+随着 Combo 增多，下次 Miss 触发的强度也会慢慢增加，速度取决于 `intensity.base` ，但最终不会超过 `intensity.max` 。
